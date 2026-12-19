@@ -1,0 +1,10 @@
+---
+lab_run: "{{ lookup('ansible.builtin.env', 'LAB_RUN') }}"
+image_path: "{{ lab_run }}/image/lab13.qcow2"
+vm_dir: "{{ lab_run }}/vm"
+vm_disk: "{{ vm_dir }}/disk.qcow2"
+vm_pidfile: "{{ vm_dir }}/qemu.pid"
+vm_key: "{{ lab_run }}/vm_key"
+vm_accel: "{{ lookup('ansible.builtin.env', 'LAB_ACCEL') | default('tcg', true) }}"
+http_port: 13080
+http_url: "http://127.0.0.1:{{ http_port }}"

@@ -1,0 +1,18 @@
+/home/kotenka/.local/share/packer-lab13/runs/20261219-133632-bcLB/image/lab13.qcow2
+image: lab13.qcow2
+file format: qcow2
+virtual size: 5 GiB (5368709120 bytes)
+disk size: 1.29 GiB
+cluster_size: 65536
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+No errors were found on the image.
+21080/81920 = 25.73% allocated, 0.00% fragmented, 0.00% compressed clusters
+Image end offset: 1382416384
+lab13.qcow2: OK
+ae170e66f7d9b6d17d65e5f6cc28a114b2a5441a273bf0a3816218936fc8753f  lab13.qcow2

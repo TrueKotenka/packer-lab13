@@ -1,0 +1,71 @@
+---
+- name: Test automatic startup without starting any service manually
+  hosts: web
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read the current boot ID
+      ansible.builtin.command: cat /proc/sys/kernel/random/boot_id
+      changed_when: false
+      register: before
+
+    - name: Reboot Debian and wait for SSH
+      ansible.builtin.reboot:
+        reboot_timeout: 480
+        connect_timeout: 8
+        post_reboot_delay: 2
+
+    - name: Verify a different boot ID
+      ansible.builtin.command: cat /proc/sys/kernel/random/boot_id
+      changed_when: false
+      register: after
+      failed_when: after.rc != 0 or before.stdout == after.stdout
+
+    - name: Check autostart and service state after reboot
+      ansible.builtin.shell: |
+        set -eu
+        for service in lab13 nginx; do
+          systemctl is-enabled --quiet "$service"
+          systemctl is-active --quiet "$service"
+          printf '%s: %s, %s\n' "$service" "$(systemctl is-enabled "$service")" "$(systemctl is-active "$service")"
+        done
+      register: services
+      changed_when: false
+      retries: 20
+      delay: 2
+      until: services.rc == 0
+
+    - name: Request the Flask page on the guest's own port 80
+      ansible.builtin.uri:
+        url: http://127.0.0.1:80/
+        return_content: true
+        use_proxy: false
+      register: home
+      retries: 20
+      delay: 2
+      until:
+        - home.status == 200
+        - home.x_lab_proxy | default('') == 'nginx'
+        - "'Lev Shatokhin' in home.content"
+
+    - name: Check the health endpoint from outside the VM
+      ansible.builtin.uri:
+        url: "{{ http_url }}/health"
+        use_proxy: false
+        return_content: true
+      delegate_to: localhost
+      become: false
+      register: health
+      failed_when: >-
+        health.status != 200 or health.json.status | default('') != 'ok'
+        or health.x_lab_proxy | default('') != 'nginx'
+
+    - name: Compare boots and report HTTP responses
+      ansible.builtin.debug:
+        msg:
+          - "Before reboot: {{ before.stdout }}"
+          - "After reboot:  {{ after.stdout }}"
+          - "{{ services.stdout_lines[0] }}"
+          - "{{ services.stdout_lines[1] }}"
+          - "Guest port 80 -> HTTP {{ home.status }}  X-Lab-Proxy: {{ home.x_lab_proxy }}"
+          - "Controller /health -> HTTP {{ health.status }}  status={{ health.json.status }}"

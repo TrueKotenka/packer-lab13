@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs only on the temporary build VM, over its final authenticated session.
+set -eu
+test "$(cat /etc/lab13-image)" = packer-lab13
+cloud-init clean --logs --machine-id
+# Debian starts with a read-only root. Keep an empty file for systemd to bind-mount.
+truncate -s 0 /etc/machine-id
+rm -f /home/debian/.ssh/authorized_keys /root/.ssh/authorized_keys
+rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
+rm -f /usr/local/sbin/lab13-seal
+sync
+systemctl poweroff

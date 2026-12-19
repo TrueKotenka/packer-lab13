@@ -1,0 +1,24 @@
+---
+- name: Power down the lab13 guest
+  hosts: web
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Check that the guest belongs to this lab
+      ansible.builtin.command: cat /etc/lab13-image
+      register: marker
+      changed_when: false
+      failed_when: marker.rc != 0 or marker.stdout != 'packer-lab13'
+
+    - name: Schedule a clean poweroff and retain the disk
+      ansible.builtin.command: systemd-run --on-active=2s /usr/bin/systemctl poweroff
+      changed_when: true
+
+    - name: Wait for QEMU to release the SSH port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ ansible_port | default(13222) }}"
+        state: stopped
+        timeout: 120
+      delegate_to: localhost
+      become: false

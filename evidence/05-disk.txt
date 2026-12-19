@@ -1,0 +1,16 @@
+image: vm/disk.qcow2
+file format: qcow2
+virtual size: 5 GiB (5368709120 bytes)
+disk size: 14.4 MiB
+cluster_size: 65536
+backing file: /home/kotenka/.local/share/packer-lab13/runs/20261219-133632-bcLB/image/lab13.qcow2
+backing file format: qcow2
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+    PID     ELAPSED COMMAND
+   1798       01:00 qemu-system-x86

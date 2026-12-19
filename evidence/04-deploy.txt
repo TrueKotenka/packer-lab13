@@ -1,0 +1,84 @@
+$ ansible-playbook -i ansible/inventory.ini ansible/deploy.yml
+
+PLAY [Create or reuse a QEMU guest from the Packer image] **********************
+
+TASK [Check run directory and accelerator] *************************************
+ok: [localhost] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [Check the source image and SSH key pair] *********************************
+ok: [localhost] => (item=/home/kotenka/.local/share/packer-lab13/runs/20261219-133632-bcLB/image/lab13.qcow2)
+
+TASK [Create the private VM directory] *****************************************
+changed: [localhost]
+
+TASK [Check whether the PID belongs to this VM] ********************************
+ok: [localhost]
+
+TASK [Verify that the local SSH and HTTP ports are free] ***********************
+ok: [localhost] => (item=13222)
+ok: [localhost] => (item=13080)
+
+TASK [Create a writable overlay with the Packer image as its backing file] *****
+changed: [localhost]
+
+TASK [Configure cloud-init with only the deployment public key] ****************
+changed: [localhost]
+
+TASK [Assign the guest a distinct NoCloud identity] ****************************
+changed: [localhost]
+
+TASK [Write the NoCloud seed ISO] **********************************************
+changed: [localhost]
+
+TASK [Read the actual backing file, including on a running guest] **************
+ok: [localhost]
+
+TASK [Require the configured Packer image] *************************************
+ok: [localhost] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [Start the guest and forward local ports to SSH and Nginx] ****************
+changed: [localhost]
+
+TASK [Read the guest PID] ******************************************************
+ok: [localhost]
+
+PLAY [Start the services already installed in the image] ***********************
+
+TASK [Wait for a working SSH session] ******************************************
+ok: [lab13]
+
+TASK [Wait for cloud-init to finish] *******************************************
+ok: [lab13]
+
+TASK [Verify the Packer marker before changing any service] ********************
+ok: [lab13]
+
+TASK [Enable and start the Gunicorn and Nginx services] ************************
+changed: [lab13] => (item=lab13.service)
+changed: [lab13] => (item=nginx.service)
+
+TASK [Verify the proxied Flask page] *******************************************
+ok: [lab13 -> localhost]
+
+TASK [Verify the Flask health response] ****************************************
+ok: [lab13 -> localhost]
+
+TASK [Display VM identity and HTTP results] ************************************
+ok: [lab13 -> localhost] => {
+    "msg": [
+        "QEMU PID=1798  marker=packer-lab13",
+        "Backing file: /home/kotenka/.local/share/packer-lab13/runs/20261219-133632-bcLB/image/lab13.qcow2",
+        "http://127.0.0.1:13080/ -> HTTP 200  X-Lab-Proxy: nginx",
+        "/health -> HTTP 200  status=ok"
+    ]
+}
+
+PLAY RECAP *********************************************************************
+lab13                      : ok=7    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+localhost                  : ok=13   changed=6    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0

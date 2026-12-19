@@ -1,0 +1,23 @@
+---
+- name: Prepare the Flask and Nginx image for Packer
+  hosts: all
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Wait for cloud-init on the builder
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+  roles:
+    - web_image
+  post_tasks:
+    - name: Mark the image built by Packer
+      ansible.builtin.copy:
+        dest: /etc/lab13-image
+        content: "packer-lab13\n"
+        mode: "0644"
+
+    - name: Prepare removal of the build identity at shutdown
+      ansible.builtin.copy:
+        src: roles/web_image/files/lab13-seal
+        dest: /usr/local/sbin/lab13-seal
+        mode: "0700"

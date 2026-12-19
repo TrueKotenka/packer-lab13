@@ -1,0 +1,211 @@
+---
+- name: Create or reuse a QEMU guest from the Packer image
+  hosts: controller
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    drive: "file={{ vm_disk }},format=qcow2,if=virtio"
+    ssh_port: "{{ hostvars['lab13'].ansible_port }}"
+  tasks:
+    - name: Check run directory and accelerator
+      ansible.builtin.assert:
+        that:
+          - lab_run is match('^/[A-Za-z0-9_./-]+$')
+          - "'..' not in lab_run.split('/')"
+          - vm_accel in ['kvm', 'tcg']
+        fail_msg: Set LAB_RUN to an absolute run directory and LAB_ACCEL to kvm or tcg.
+
+    - name: Check the source image and SSH key pair
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        get_checksum: false
+        get_mime: false
+      loop:
+        - "{{ image_path }}"
+        - "{{ vm_key }}"
+        - "{{ vm_key }}.pub"
+      register: required_file
+      failed_when: not (required_file.stat.isreg | default(false))
+
+    - name: Create the private VM directory
+      ansible.builtin.file:
+        path: "{{ vm_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Check whether the PID belongs to this VM
+      ansible.builtin.shell: |
+        set -eu
+        test -s "$PIDFILE" || exit 0
+        pid=$(cat "$PIDFILE")
+        case "$pid" in ''|*[!0-9]*) echo 'Invalid QEMU PID' >&2; exit 1;; esac
+        test -d "/proc/$pid" || exit 0
+        test "$(readlink "/proc/$pid/exe")" = "$(readlink -f "$(command -v qemu-system-x86_64)")" &&
+          grep -Fzxq -- "$DRIVE" "/proc/$pid/cmdline" ||
+          { echo 'PID belongs to another process or disk' >&2; exit 1; }
+        echo "$pid"
+      environment:
+        PIDFILE: "{{ vm_pidfile }}"
+        DRIVE: "{{ drive }}"
+      register: running
+      changed_when: false
+
+    - name: Prepare an offline guest
+      when: running.stdout == ''
+      block:
+        - name: Verify that the local SSH and HTTP ports are free
+          ansible.builtin.wait_for:
+            host: 127.0.0.1
+            port: "{{ item }}"
+            state: stopped
+            timeout: 3
+          loop:
+            - "{{ ssh_port }}"
+            - "{{ http_port }}"
+
+        - name: Create a writable overlay with the Packer image as its backing file
+          ansible.builtin.command:
+            argv: [qemu-img, create, -f, qcow2, -F, qcow2, -b, "{{ image_path }}", "{{ vm_disk }}"]
+            creates: "{{ vm_disk }}"
+
+        - name: Configure cloud-init with only the deployment public key
+          ansible.builtin.copy:
+            dest: "{{ vm_dir }}/user-data"
+            mode: "0600"
+            content: |
+              #cloud-config
+              users: [default]
+              disable_root: true
+              ssh_pwauth: false
+              ssh_authorized_keys:
+                - {{ lookup('ansible.builtin.file', vm_key + '.pub') | to_json }}
+          register: user_data
+
+        - name: Assign the guest a distinct NoCloud identity
+          ansible.builtin.copy:
+            dest: "{{ vm_dir }}/meta-data"
+            mode: "0600"
+            content: |
+              instance-id: lab13-{{ lab_run | hash('sha256') }}
+              local-hostname: lab13
+          register: meta_data
+
+        - name: Write the NoCloud seed ISO
+          ansible.builtin.command:
+            chdir: "{{ vm_dir }}"
+            argv: [genisoimage, -quiet, -output, seed.iso, -volid, cidata, -joliet, -rock, user-data, meta-data]
+            creates: "{{ omit if user_data.changed or meta_data.changed else 'seed.iso' }}"
+
+    - name: Read the actual backing file, including on a running guest
+      ansible.builtin.command:
+        argv: [qemu-img, info, -U, --output=json, "{{ vm_disk }}"]
+      register: disk_info
+      changed_when: false
+
+    - name: Require the configured Packer image
+      ansible.builtin.assert:
+        that:
+          - (disk_info.stdout | from_json).format == 'qcow2'
+          - (disk_info.stdout | from_json)['full-backing-filename'] == image_path
+        fail_msg: Refusing to use a disk with a different backing file.
+
+    - name: Start the guest and forward local ports to SSH and Nginx
+      ansible.builtin.command:
+        argv:
+          - qemu-system-x86_64
+          - -name
+          - lab13
+          - -daemonize
+          - -display
+          - none
+          - -pidfile
+          - "{{ vm_pidfile }}"
+          - -serial
+          - "file:{{ vm_dir }}/serial.log"
+          - -accel
+          - "{{ vm_accel }}"
+          - -cpu
+          - "{{ 'host' if vm_accel == 'kvm' else 'max' }}"
+          - -smp
+          - "2"
+          - -m
+          - "1024"
+          - -drive
+          - "{{ drive }}"
+          - -drive
+          - "file={{ vm_dir }}/seed.iso,format=raw,if=virtio,readonly=on"
+          - -netdev
+          - "user,id=net0,hostfwd=tcp:127.0.0.1:{{ ssh_port }}-:22,hostfwd=tcp:127.0.0.1:{{ http_port }}-:80"
+          - -device
+          - virtio-net-pci,netdev=net0
+      when: running.stdout == ''
+
+    - name: Read the guest PID
+      ansible.builtin.command:
+        argv: [cat, "{{ vm_pidfile }}"]
+      register: qemu_pid
+      changed_when: false
+
+- name: Start the services already installed in the image
+  hosts: web
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Wait for a working SSH session
+      ansible.builtin.wait_for_connection:
+        timeout: 480
+        sleep: 3
+
+    - name: Wait for cloud-init to finish
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+    - name: Verify the Packer marker before changing any service
+      ansible.builtin.command: cat /etc/lab13-image
+      register: marker
+      changed_when: false
+      failed_when: marker.stdout != 'packer-lab13'
+
+    - name: Enable and start the Gunicorn and Nginx services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - lab13.service
+        - nginx.service
+
+    - name: Check HTTP from the controller through Nginx on guest port 80
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Verify the proxied Flask page
+          ansible.builtin.uri:
+            url: "{{ http_url }}/"
+            use_proxy: false
+            return_content: true
+          register: page
+          until:
+            - page.status == 200
+            - page.x_lab_proxy | default('') == 'nginx'
+            - "'Lev Shatokhin' in page.content and 'Flask' in page.content"
+          retries: 15
+          delay: 2
+
+        - name: Verify the Flask health response
+          ansible.builtin.uri:
+            url: "{{ http_url }}/health"
+            use_proxy: false
+            return_content: true
+          register: health
+          failed_when: >-
+            health.status != 200 or health.x_lab_proxy | default('') != 'nginx'
+            or health.json.status | default('') != 'ok'
+
+        - name: Display VM identity and HTTP results
+          ansible.builtin.debug:
+            msg:
+              - "QEMU PID={{ hostvars['localhost'].qemu_pid.stdout }}  marker={{ marker.stdout }}"
+              - "Backing file: {{ (hostvars['localhost'].disk_info.stdout | from_json)['full-backing-filename'] }}"
+              - "{{ http_url }}/ -> HTTP {{ page.status }}  X-Lab-Proxy: {{ page.x_lab_proxy }}"
+              - "/health -> HTTP {{ health.status }}  status={{ health.json.status }}"

@@ -1,0 +1,14 @@
+Packer v1.11.2
+/home/kotenka/.local/share/packer-lab13/plugins/github.com/hashicorp/ansible/packer-plugin-ansible_v1.1.4_x5.0_linux_amd64
+/home/kotenka/.local/share/packer-lab13/plugins/github.com/hashicorp/qemu/packer-plugin-qemu_v1.1.4_x5.0_linux_amd64
+ansible-playbook [core 2.17.14]
+QEMU emulator version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.32)
+The configuration is valid.
+
+playbook: ansible/bake.yml
+
+playbook: ansible/deploy.yml
+
+playbook: ansible/reboot.yml
+
+playbook: ansible/stop.yml

@@ -1,0 +1,78 @@
+==> lab13.qemu.debian: Retrieving ISO
+==> lab13.qemu.debian: Trying /home/kotenka/.local/share/packer-lab13/base/debian-12-genericcloud-amd64.qcow2
+==> lab13.qemu.debian: Creating CD disk...
+    lab13.qemu.debian: File extension already matches desired output format. Skipping qemu-img convert step
+==> lab13.qemu.debian: Resizing hard drive...
+==> lab13.qemu.debian: Found port for communicator (SSH, WinRM, etc): 3771.
+==> lab13.qemu.debian: Looking for available port between 5900 and 6000 on 127.0.0.1
+==> lab13.qemu.debian: Starting VM, booting disk image
+==> lab13.qemu.debian: Overriding default Qemu arguments with qemuargs template option...
+==> lab13.qemu.debian: Waiting 10s for boot...
+==> lab13.qemu.debian: Connecting to VM via VNC (127.0.0.1:5943)
+==> lab13.qemu.debian: Typing the boot commands over VNC...
+    lab13.qemu.debian: Not using a NetBridge -- skipping StepWaitGuestAddress
+==> lab13.qemu.debian: Using SSH communicator to connect: 127.0.0.1
+==> lab13.qemu.debian: Waiting for SSH to become available...
+==> lab13.qemu.debian: Connected to SSH!
+==> lab13.qemu.debian: Provisioning with Ansible...
+    lab13.qemu.debian: Not using Proxy adapter for Ansible run:
+    lab13.qemu.debian:
+    lab13.qemu.debian: PLAY [Prepare the Flask and Nginx image for Packer] ****************************
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [Wait for cloud-init on the builder] **************************************
+    lab13.qemu.debian: ok: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Install Python, Flask, Gunicorn and Nginx without starting services] ***
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Create the application directory] ****************************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Copy Flask application] **************************************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Verify Gunicorn can import the Flask application] ************
+    lab13.qemu.debian: ok: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Install the Gunicorn systemd unit] ***************************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Install the Nginx reverse proxy] *****************************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Disable the default Nginx site] ******************************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Enable the lab13 Nginx site] *********************************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Check the Nginx configuration] *******************************
+    lab13.qemu.debian: ok: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Reload systemd unit definitions] *****************************
+    lab13.qemu.debian: ok: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Leave both services stopped and disabled until deployment] ***
+    lab13.qemu.debian: ok: [default] => (item=lab13.service)
+    lab13.qemu.debian: changed: [default] => (item=nginx.service)
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [web_image : Remove downloaded packages from the image] *******************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [Mark the image built by Packer] ******************************************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: TASK [Prepare removal of the build identity at shutdown] ***********************
+    lab13.qemu.debian: changed: [default]
+    lab13.qemu.debian:
+    lab13.qemu.debian: PLAY RECAP *********************************************************************
+    lab13.qemu.debian: default                    : ok=15   changed=11   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+    lab13.qemu.debian:
+==> lab13.qemu.debian: Gracefully halting virtual machine...
+==> lab13.qemu.debian: Converting hard drive...
+Build 'lab13.qemu.debian' finished after 53 seconds 500 milliseconds.
+
+==> Wait completed after 53 seconds 500 milliseconds
+
+==> Builds finished. The artifacts of successful builds are:
+--> lab13.qemu.debian: VM files in directory: /home/kotenka/.local/share/packer-lab13/runs/20261219-133632-bcLB/image

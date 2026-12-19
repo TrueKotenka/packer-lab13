@@ -1,0 +1,36 @@
+$ ansible-playbook -i ansible/inventory.ini ansible/reboot.yml
+
+PLAY [Test automatic startup without starting any service manually] ************
+
+TASK [Read the current boot ID] ************************************************
+ok: [lab13]
+
+TASK [Reboot Debian and wait for SSH] ******************************************
+changed: [lab13]
+
+TASK [Verify a different boot ID] **********************************************
+ok: [lab13]
+
+TASK [Check autostart and service state after reboot] **************************
+ok: [lab13]
+
+TASK [Request the Flask page on the guest's own port 80] ***********************
+ok: [lab13]
+
+TASK [Check the health endpoint from outside the VM] ***************************
+ok: [lab13 -> localhost]
+
+TASK [Compare boots and report HTTP responses] *********************************
+ok: [lab13] => {
+    "msg": [
+        "Before reboot: 5cb42ff0-fcd6-42dd-938f-b08a3e31bdda",
+        "After reboot:  5a2675cc-ae25-4bb1-ab19-367b5eac7eae",
+        "lab13: enabled, active",
+        "nginx: enabled, active",
+        "Guest port 80 -> HTTP 200  X-Lab-Proxy: nginx",
+        "Controller /health -> HTTP 200  status=ok"
+    ]
+}
+
+PLAY RECAP *********************************************************************
+lab13                      : ok=7    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
